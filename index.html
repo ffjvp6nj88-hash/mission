@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AI Detecting Real or Fake Medicine</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,sans-serif;
+}
+
+body{
+
+background:#0F172A;
+
+color:white;
+
+display:flex;
+
+justify-content:center;
+
+align-items:center;
+
+min-height:100vh;
+
+padding:20px;
+
+}
+
+.container{
+
+width:100%;
+
+max-width:900px;
+
+text-align:center;
+
+}
+
+h1{
+
+color:#60A5FA;
+
+margin-bottom:10px;
+
+}
+
+.subtitle{
+
+color:#CBD5E1;
+
+margin-bottom:20px;
+
+}
+
+button{
+
+background:#2563EB;
+
+color:white;
+
+padding:12px 28px;
+
+font-size:18px;
+
+border:none;
+
+border-radius:10px;
+
+cursor:pointer;
+
+margin-bottom:20px;
+
+}
+
+button:hover{
+
+background:#1D4ED8;
+
+}
+
+#camera{
+
+width:100%;
+
+max-width:800px;
+
+height:420px;
+
+background:black;
+
+margin:auto;
+
+border-radius:15px;
+
+border:4px solid #3B82F6;
+
+overflow:hidden;
+
+}
+
+#camera video{
+
+width:100%;
+
+height:100%;
+
+object-fit:contain;
+
+}
+
+.card{
+
+width:100%;
+
+max-width:800px;
+
+margin:20px auto;
+
+background:#1E293B;
+
+padding:20px;
+
+border-radius:15px;
+
+}
+
+#status{
+
+font-size:34px;
+
+font-weight:bold;
+
+margin:15px;
+
+}
+
+#confidence{
+
+font-size:22px;
+
+}
+
+.progress{
+
+margin-top:20px;
+
+height:20px;
+
+background:#334155;
+
+border-radius:20px;
+
+overflow:hidden;
+
+}
+
+#bar{
+
+height:100%;
+
+width:0%;
+
+background:#22C55E;
+
+}
+
+footer{
+
+margin-top:25px;
+
+color:#94A3B8;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🤖 AI Detecting Real or Fake Medicine</h1>
+
+<p class="subtitle">
+
+Place the medicine package in front of the USB webcam and press Start Camera.
+
+</p>
+
+<button onclick="init()">
+
+Start Camera
+
+</button>
+
+<div id="camera"></div>
+
+<div class="card">
+
+<h2>Detection Result</h2>
+
+<div id="status">
+
+Waiting...
+
+</div>
+
+<div id="confidence">
+
+Confidence: 0%
+
+</div>
+
+<div class="progress">
+
+<div id="bar"></div>
+
+</div>
+
+</div>
+
+<footer>
+
+Powered by Google Teachable Machine
+
+</footer><div id="label-container" style="display:none;"></div>
+
+<script>
+const URL = "https://teachablemachine.withgoogle.com/models/AxvM9Xe8Q/";
+
+let model;
+let video;
+let canvas;
+let ctx;
+
+async function init(){
+
+    model = await tmImage.load(URL + "model.json", URL + "metadata.json");
+
+    // Get all available cameras
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cameras = devices.filter(device => device.kind === "videoinput");
+
+    // Prefer external USB webcam if one exists
+    let selectedCamera = cameras.length > 1 ? cameras[cameras.length - 1].deviceId : undefined;
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+        video:{
+            deviceId:selectedCamera ? {exact:selectedCamera} : undefined,
+            width:{ideal:1280},
+            height:{ideal:720}
+        }
+    });
+
+    video = document.createElement("video");
+    video.autoplay = true;
+    video.playsInline = true;
+    video.srcObject = stream;
+
+    await new Promise(resolve=>{
+        video.onloadedmetadata=()=>{
+            resolve();
+        };
+    });
+
+    document.getElementById("camera").innerHTML="";
+    document.getElementById("camera").appendChild(video);
+
+    canvas=document.createElement("canvas");
+    canvas.width=800;
+    canvas.height=450;
+    ctx=canvas.getContext("2d");
+
+    requestAnimationFrame(loop);
+}
+
+async function loop(){
+
+    ctx.drawImage(video,0,0,800,450);
+
+    const prediction=await model.predict(canvas);
+
+    let best=prediction[0];
+
+    for(let i=1;i<prediction.length;i++){
+        if(prediction[i].probability>best.probability){
+            best=prediction[i];
+        }
+    }
+
+    let confidence=(best.probability*100).toFixed(1);
+
+    document.getElementById("confidence").innerHTML=
+        "Confidence: "+confidence+"%";
+
+    document.getElementById("bar").style.width=
+        confidence+"%";
+
+    if(best.className==="Real"){
+
+        document.getElementById("status").innerHTML=
+        "✅ REAL MEDICINE";
+
+        document.getElementById("status").style.color=
+        "#22C55E";
+
+        document.getElementById("bar").style.background=
+        "#22C55E";
+
+    }else{
+
+        document.getElementById("status").innerHTML=
+        "❌ FAKE MEDICINE";
+
+        document.getElementById("status").style.color=
+        "#EF4444";
+
+        document.getElementById("bar").style.background=
+        "#EF4444";
+
+    }
+
+    requestAnimationFrame(loop);
+}
+</script>
+
+</body>
+</html>
